@@ -48,8 +48,9 @@ public class AppUser implements UserDetails {
 
     public AppUser() {}
 
-    public AppUser(String username, String password, Role role) {
+    public AppUser(String username,String email, String password, Role role) {
         this.username = username;
+        this.email = email;
         this.password = password;
         this.role = role;
     }

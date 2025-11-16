@@ -2,6 +2,7 @@ package com.wiss.quizbackend.mapper;
 
 import com.wiss.quizbackend.dto.QuestionDTO;
 import com.wiss.quizbackend.dto.QuestionFormDTO;
+import com.wiss.quizbackend.entity.AppUser;
 import com.wiss.quizbackend.entity.Question;
 
 import java.util.ArrayList;
@@ -120,7 +121,18 @@ public class QuestionMapper {
                 dto.getCorrectAnswer(),
                 incorrectAnswers,
                 dto.getCategory(),
-                dto.getDifficulty()
+                dto.getDifficulty(),
+                null
+        );
+    }
+    public static Question toEntity(QuestionFormDTO dto, AppUser creator) {
+        return new Question(
+                dto.getQuestion(),
+                dto.getCorrectAnswer(),
+                dto.getIncorrectAnswers(),
+                dto.getCategory(),
+                dto.getDifficulty(),
+                creator  // AppUser für Admin-Operationen
         );
     }
 

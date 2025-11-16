@@ -188,7 +188,7 @@ public class AuthController {
      * }
      */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid LoginRequestDTO request){
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequestDTO request){
         try{
             //1. User finden
             Optional<AppUser> userOpt;
@@ -209,7 +209,7 @@ public class AuthController {
             AppUser user = userOpt.get();
 
             //2. Passwort überprüfen
-            Optional<AppUser> authenticatedUser = appUserService.authenticateUser(user.getUsername(), user.getPassword());
+            Optional<AppUser> authenticatedUser = appUserService.authenticateUser(user.getUsername(), request.getPassword());
 
             if (authenticatedUser.isEmpty()){
                 //Passwort falsch

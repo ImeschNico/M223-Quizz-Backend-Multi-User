@@ -40,7 +40,7 @@ public class JwtService {
      * Secret Key aus application.properties.
      * WICHTIG: In Production als Environment Variable!
      */
-    @Value("${Jwt_secret")
+    @Value("${jwt.secret}")
     private String secretKey;
 
     /**
@@ -62,7 +62,7 @@ public class JwtService {
      * @param role Die Rolle des Users (ADMIN oder PLAYER)
      * @return JWT Token als String
      */
-    public String generateToken(String username, Role role) {
+    public String generateToken(String username, String role) {
         //1. Claims Map erstellen
         Map<String, Object> claims = new HashMap<>();
         claims.put("role", role);
@@ -105,7 +105,7 @@ public class JwtService {
      * @return Das Ablaufdatum
      */
     public Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getIssuedAt);
+        return extractClaim(token, Claims::getExpiration);
     }
 
     /**
@@ -157,7 +157,7 @@ public class JwtService {
      */
     public Boolean validateToken(String token, String username) {
         final String extractUsername = extractUsername(token);
-        return extractUsername.equals(username) && isTokenExpired(token);
+        return extractUsername.equals(username) && !isTokenExpired(token);
     }
 
     /**
