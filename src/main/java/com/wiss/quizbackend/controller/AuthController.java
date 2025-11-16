@@ -1,11 +1,14 @@
 package com.wiss.quizbackend.controller;
 
 
+import com.wiss.quizbackend.dto.LoginRequestDTO;
+import com.wiss.quizbackend.dto.LoginResponseDTO;
 import com.wiss.quizbackend.dto.RegisterRequestDTO;
 import com.wiss.quizbackend.dto.RegisterRespondeDTO;
 import com.wiss.quizbackend.entity.AppUser;
 import com.wiss.quizbackend.entity.Role;
 import com.wiss.quizbackend.service.AppUserService;
+import com.wiss.quizbackend.service.JwtService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * REST Controller für Authentication und Registration.
@@ -31,10 +35,12 @@ import java.util.Map;
 @CrossOrigin(origins = "http://localhost:5173")
 public class AuthController {
     private final AppUserService appUserService;
+    private final JwtService jwtService;
 
     //Constructur Injection
-    public AuthController(AppUserService appUserService) {
+    public AuthController(AppUserService appUserService, JwtService jwtService) {
         this.appUserService = appUserService;
+        this.jwtService = jwtService;
     }
 
     /**
@@ -153,4 +159,91 @@ public class AuthController {
         response.put("message", "test");
         return ResponseEntity.ok(response);
     }
+
+    /**
+     * POST /api/auth/login
+     *
+     * Authentifiziert einen User und gibt JWT Token zurück.
+     *
+     * Request Body Example:
+     * {
+     *   "usernameOrEmail": "maxmuster",
+     *   "password": "test123"
+     * }
+     *
+     * Success Response (200):
+     * {
+     *   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+     *   "tokenType": "Bearer",
+     *   "userId": 1,
+     *   "username": "maxmuster",
+     *   "email": "max@example.com",
+     *   "role": "PLAYER",
+     *   "expiresIn": 86400000
+     * }
+     *
+     * Error Response (401):
+     * {
+     *   "error": "Ungültige Anmeldedaten"
+     * }
+     */
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@Valid LoginRequestDTO request){
+        try{
+            //1. User finden
+            Optional<AppUser> userOpt;
+
+            //Prüfen ob Email oder Passwort
+            if (request.getUsernameOrEmail().contains("@")){
+                //Hat @ -> Email
+                userOpt = appUserService.findByEmail(request.getUsernameOrEmail());
+            }else {
+                userOpt = appUserService.findByUsername(request.getUsernameOrEmail());
+            }
+
+            //USer existiert nicht
+            if (userOpt.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "Ungültige Anmeldedaten"));
+            }
+            AppUser user = userOpt.get();
+
+            //2. Passwort überprüfen
+            Optional<AppUser> authenticatedUser = appUserService.authenticateUser(user.getUsername(), user.getPassword());
+
+            if (authenticatedUser.isEmpty()){
+                //Passwort falsch
+                return ResponseEntity
+                        .status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("error", "Ungültige Anmeldedaten"));
+            }
+
+            //JWT Token generieren
+            String token = jwtService.generateToken(
+                    user.getUsername(),
+                    user.getRole().name()
+            );
+
+            //4.Response DTO erstellen
+            LoginResponseDTO response = new LoginResponseDTO(
+                    token,
+                    user.getId(),
+                    user.getUsername(),
+                    user.getEmail(),
+                    user.getRole().name(),
+                    86400000L           //24 Stunden in ms
+            ) ;
+
+            //Success Response
+            return ResponseEntity.ok(response);
+        }
+        catch (Exception e) {
+            //UNerwartete Fehler
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Ein Fehler ist aufgetreten" + e.getMessage()));
+
+        }
+    }
+
 }

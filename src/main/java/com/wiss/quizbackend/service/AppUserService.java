@@ -116,7 +116,7 @@ public class AppUserService {
      * @param email Die zu prüfende Email
      * @return true wenn Email-Format gültig
      */
-    private boolean isValidEmail(String email) {
+    public boolean isValidEmail(String email) {
         return email != null && email.contains("@")&&
                 email.length()>3;
     }
@@ -127,7 +127,7 @@ public class AppUserService {
      * @param username Der zu prüfende Username
      * @return true wenn verfügbar
      */
-    private boolean isUsernameValid(String username) {
+    public boolean isUsernameValid(String username) {
         return appUserRepository.existsByUsername(username);
     }
 
@@ -137,7 +137,19 @@ public class AppUserService {
      * @param email Die zu prüfende Email
      * @return true wenn verfügbar
      */
-    private boolean isEmailValid(String email) {
+    public boolean isEmailValid(String email) {
         return appUserRepository.existsByEmail(email);
+    }
+
+    /**
+     * Findet einen User by Email.
+     *
+     * Wird benötigt für Login mit Email.
+     *
+     * @param email Die Email
+     * @return Optional mit User oder empty
+     */
+    public Optional<AppUser> findByEmail(String email) {
+        return appUserRepository.findByEmail(email);
     }
 }
