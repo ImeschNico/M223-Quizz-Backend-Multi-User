@@ -3,25 +3,31 @@ package com.wiss.quizbackend.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 
 /**
- * Security Konfiguration für die Applikation
+ * Spring Security Konfiguration - Der "Bauplan" für unser Sicherheitssystem
  *
- * Diese Klasse definiert:
- * - Wie Passwörter definiert werden(BCrypt)
- * - WElche URLs egschützt sind
- * - CORS und CSRF EInstellungen
+ * Analogie: Das ist wie der Sicherheitsplan eines Bürogebäudes, der festlegt:
+ * - Welche Bereiche sind öffentlich? (Empfangshalle)
+ * - Welche Bereiche brauchen einen Ausweis? (Büros)
+ * - Wo werden die Ausweis-Lesegeräte installiert? (JWT Filter)
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
     /**
+     * Bean 1
      * PasswordEncoder Bean für BCrypt Hashing.
      *
      * Work Factor 12 bedeutet:
@@ -38,27 +44,57 @@ public class SecurityConfig {
     }
 
     /**
-     * Security Filter Chain Configuration.
+     * Bean #2: Authentication Manager
      *
-     * TEMPORÄR: Alle Requests erlauben für Entwicklung
-     * SPÄTER: JWT Authentication hinzufügen
+     * Analogie: Der Empfangsmitarbeiter, der Ausweise ausstellt
+     * - Prüft ob Username + Passwort stimmen
+     * - Gibt bei Erfolg einen JWT Token aus
+     */
+    @Bean
+    public AuthenticationManager authenticationManager(
+        AuthenticationConfiguration config) throws Exception {
+        return config.getAuthenticationManager();
+    }
+
+    /**
+     * Bean #3: Security Filter Chain ⭐ WICHTIGSTER TEIL!
+     *
+     * Analogie: Der Gebäudeplan mit allen Sicherheitsregeln
+     * - Definiert öffentliche Bereiche (Empfangshalle)
+     * - Definiert geschützte Bereiche (Büros)
+     * - Konfiguriert wie Ausweise geprüft werden (JWT Filter)
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-        // CSRF für REST APIs deaktivieren
-        // (verwenden JWT stattdessen)
+                // SCHRITT 1: CSRF deaktivieren
+                // Warum? Bei JWT nicht nötig, da stateless (kein Cookie)
                 .csrf(csrf -> csrf.disable())
 
-        // Request Authorization Rules
+                // SCHRITT 2: CORS konfigurieren
+                // Warum? Damit unser React Frontend das Backend aufrufen kann
+                .cors(cors -> cors.configure(http))
+
+                // SCHRITT 3: Authorization Rules - WER DARF WO REIN? 🚪
+                // Request Authorization Rules
                 .authorizeHttpRequests(auth -> auth
                         // Auth Endpoints müssen öffentlich sein
-                        .requestMatchers("/api/auth/**").permitAll()
-                        // Swagger UI für API Dokumentation
-                        .requestMatchers("/v3/api-docs/**").permitAll()
-                        // TEMPORÄR: Alle anderen Requests erlauben
-                        // TODO: Nach JWT Implementation -> .authenticated()
-                        .anyRequest().permitAll()
+                        .requestMatchers(
+                                "/api/auth/**",     // Login & Register - jeder darf rein
+                                "/swagger-ui/**",   // API Dokumentation - öffentlich
+                                "/v3/api-docs/**"   // OpenAPI Docs - öffentlich
+                        ).permitAll()
+
+                        // 🔒 ALLE anderen Endpoints benötigen
+                        // einen gültigen Ausweis (JWT)
+
+                        .anyRequest().authenticated()
+                )
+                // SCHRITT 4: Session Management auf STATELESS setzen
+                // Warum? Wir benutzen JWT, nicht Sessions/Cookies
+                // Analogie: Keine Besucherliste führen, nur Ausweise prüfen
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 );
         return http.build();
     }
