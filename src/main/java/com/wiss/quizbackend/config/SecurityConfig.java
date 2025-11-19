@@ -1,6 +1,7 @@
 package com.wiss.quizbackend.config;
 
 
+import com.wiss.quizbackend.security.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -12,6 +13,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFilter;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 
 /**
@@ -26,6 +29,14 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthFilter;
+
+    public SecurityConfig(JwtAuthenticationFilter jwtAuthFilter) {
+        this.jwtAuthFilter = jwtAuthFilter;
+    }
+
+
     /**
      * Bean 1
      * PasswordEncoder Bean für BCrypt Hashing.
@@ -87,7 +98,6 @@ public class SecurityConfig {
 
                         // 🔒 ALLE anderen Endpoints benötigen
                         // einen gültigen Ausweis (JWT)
-
                         .anyRequest().authenticated()
                 )
                 // SCHRITT 4: Session Management auf STATELESS setzen
@@ -95,7 +105,11 @@ public class SecurityConfig {
                 // Analogie: Keine Besucherliste führen, nur Ausweise prüfen
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                );
+                )
+        // NEU: JWT Filter HINZUFÜGEN
+        // Der Filter wird VOR dem
+        // UsernamePasswordAuthenticationFilter ausgeführt
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 }
