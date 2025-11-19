@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -58,11 +59,13 @@ public class QuestionController {
      *
      * @return Liste aller Fragen als DTOs
      */
+    // ✅ LESEN: Alle authentifizierten User dürfen Fragen lesen
     @GetMapping
     @Operation(
             summary = "Alle Fragen abrufen",
             description = "Gibt alle verfügbaren Quiz-Fragen zurück"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @ApiResponse(responseCode = "200", description = "Liste erfolgreich abgerufen")
     public List<QuestionDTO> getAllQuestions() {
         return service.getAllQuestionsAsDTO();
@@ -78,6 +81,7 @@ public class QuestionController {
             summary = "Alle Fragen abrufen",
             description = "Gibt alle verfügbaren Quiz-Fragen zurück"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @ApiResponse(responseCode = "200", description = "Liste erfolgreich abgerufen")
     public List<QuestionFormDTO> getAllFormQuestions() {
         return service.getAllQuestionsAsFormDTO();
@@ -96,6 +100,7 @@ public class QuestionController {
             summary = "Frage nach ID abrufen",
             description = "Gibt eine spezifische Frage basierend auf der ID zurück"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @ApiResponse(responseCode = "200", description = "Frage gefunden")
     @ApiResponse(responseCode = "404", description = "Frage nicht gefunden")
     @ApiResponse(responseCode = "400", description = "Ungültige ID übergeben")
@@ -110,26 +115,6 @@ public class QuestionController {
     }
 
     /**
-     * Ruft eine spezifische Frage anhand ihrer ID ab formatiert für das Frontend-Formular.
-     *
-     * @param id Die eindeutige ID der gewünschten Frage
-     * @return Die gefundene Frage als FormDTO
-     * @throws QuestionNotFoundException wenn keine Frage mit der ID existiert
-     * @throws IllegalArgumentException wenn die ID ungültig ist (null oder negativ)
-     */
-    @GetMapping("/{id}/edit")
-    @Operation(
-            summary = "Frage nach ID abrufen Formular",
-            description = "Gibt eine spezifische Frage basierend auf der ID zurück, optimiert für das Frontend-Formular"
-    )
-    @ApiResponse(responseCode = "200", description = "Frage gefunden")
-    @ApiResponse(responseCode = "404", description = "Frage nicht gefunden")
-    @ApiResponse(responseCode = "400", description = "Ungültige ID übergeben")
-    public QuestionFormDTO getQuestionByIdForEdit(@PathVariable Long id) {
-        return service.getQuestionByIdAsFormDTO(id);
-    }
-
-    /**
      * Ruft alle Fragen einer bestimmten Kategorie ab.
      *
      * @param category Die Kategorie (z.B. "sports", "geography", "science")
@@ -141,6 +126,7 @@ public class QuestionController {
             summary = "Fragen nach Kategorie",
             description = "Gibt alle Fragen einer bestimmten Kategorie zurück"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @ApiResponse(responseCode = "200", description = "Ergebnisse nach Kategorie zurückgegeben")
     public List<QuestionDTO> getQuestionsByCategory(
             @Parameter(description = "Kategorie", example = "sports", required = true)
@@ -148,6 +134,110 @@ public class QuestionController {
         return service.getQuestionsByCategoryAsDTO(category);
     }
 
+    /**
+     * Ruft eine zufällige Auswahl von Fragen einer Kategorie ab.
+     * <p>
+     * Nützlich für Quiz-Spiele, um verschiedene Fragen pro Runde zu erhalten.
+     * </p>
+     *
+     * @param category Die Kategorie der Fragen
+     * @param limit Die maximale Anzahl Fragen (Standard: 5)
+     * @return Liste zufälliger Fragen der angegebenen Kategorie
+     * @throws CategoryNotFoundException wenn die Kategorie ungültig ist
+     * @throws IllegalArgumentException wenn limit kleiner als 1 ist
+     */
+    @GetMapping("/random")
+    @Operation(
+            summary = "Zufällige Anzahl Fragen nach Kategorie",
+            description = "Gibt eine zufällige Anzahl an Fragen zurück"
+    )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    public List<QuestionDTO> getRandomQuestions(
+            @Parameter(description = "Kategorie", example = "movies")
+            @RequestParam String category,
+            @Parameter(description = "Anzahl", example = "3")
+            @RequestParam(defaultValue = "5") int limit) {
+        if(category != null){
+            return service.getRandomQuestionsByCategory(category, limit);
+        } else {
+            return service.getRandomQuestions(limit);
+        }
+    }
+
+    //❌ SCHREIBEN: Nur ADMINs dürfen Fragen erstellen/ändern/löschen
+    /**
+     * Erstellt eine neue Quiz-Frage.
+     * <p>
+     * Validiert die Eingabedaten automatisch durch @Valid-Annotation
+     * und gibt die erstellte Frage mit generierter ID zurück.
+     * </p>
+     *
+     * @param question die Frage-Daten aus dem Formular
+     * @return Die erstellte Frage mit generierter ID*
+     * @throws InvalidQuestionDataException bei ungültigen Daten
+     */
+    @PostMapping("/create")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Neue Frage erstellen über Frontend-Form")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ApiResponse(responseCode = "201", description = "Frage erfolgreich erstellt")
+    @ApiResponse(responseCode = "400", description = "Ungültige Eingabedaten")
+    public QuestionFormDTO createQuestionFromForm(
+            @Parameter(description = "Frage-Daten", required = true)
+            @Valid @RequestBody Question question) {
+        return service.createQuestionFromForm(question);
+    }
+
+    /**
+     * Aktualisiert eine bestehende Quiz-Frage.
+     *
+     * @param id Die ID der zu aktualisierenden Frage
+     * @param question Die aktualisierten Frage-Daten des Formulars
+     * @return Die aktualisierte Frage
+     * @throws QuestionNotFoundException wenn die Frage nicht existiert*
+     */
+    @PutMapping("/{id}/update")
+    @Operation(
+            summary = "Frage aktualisieren über Formular",
+            description = "Aktualisiert eine bestehende Frage über das Formular im Frontend"
+    )
+    @PreAuthorize("hasRole('ADMIN')")
+    @ApiResponse(responseCode = "200", description = "Frage erfolgreich editiert")
+    @ApiResponse(responseCode = "400", description = "Ungültige Eingabedaten")
+    public QuestionFormDTO updateQuestionFromForm(
+            @Parameter(description = "ID der zu aktualisierenden Frage", example = "1")
+            @PathVariable Long id,
+            @Valid @RequestBody Question question) {
+        return service.updateQuestionFromForm(id, question);
+    }
+
+    /**
+     * Löscht eine Quiz-Frage permanent.
+     * <p>
+     * <strong>Warnung:</strong> Diese Aktion kann nicht rückgängig gemacht werden!
+     * </p>
+     *
+     * @param id Die ID der zu löschenden Frage
+     * @throws QuestionNotFoundException wenn die Frage nicht existiert
+     */
+    @DeleteMapping("/{id}")
+    @Operation(
+            summary = "Frage löschen",
+            description = "Löscht eine Frage permanent. Diese Aktion kann nicht rückgängig gemacht werden!"
+    )
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponse(responseCode = "200", description = "Frage erfolgreich gelöscht")
+    @ApiResponse(responseCode = "404", description = "Frage nicht gefunden")
+    @ApiResponse(responseCode = "409", description = "Frage wird noch in aktiven Quiz verwendet")
+    public void deleteQuestion(
+            @Parameter(description = "ID der zu löschenden Frage", example = "1")
+            @PathVariable Long id) {
+        service.deleteQuestion(id);
+    }
+
+
+    // Weitere GET-Endpunkte auch für beide Rollen:
     /**
      * Ruft alle Fragen einer bestimmten Schwierigkeit ab.
      *
@@ -160,6 +250,7 @@ public class QuestionController {
             summary = "Fragen nach Schwierigkeit",
             description = "Gibt alle Fragen einer bestimmten Schwierigkeit zurück"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @ApiResponse(responseCode = "200", description = "Ergebnisse nach Schwierigkeit zurückgegeben")
     public List<QuestionDTO> getQuestionsByDifficulty(
             @Parameter(description = "Schwierigkeit", example = "easy", required = true)
@@ -192,26 +283,26 @@ public class QuestionController {
         return service.createQuestion(questionDTO);
     }
 
+
+
     /**
-     * Erstellt eine neue Quiz-Frage.
-     * <p>
-     * Validiert die Eingabedaten automatisch durch @Valid-Annotation
-     * und gibt die erstellte Frage mit generierter ID zurück.
-     * </p>
+     * Ruft eine spezifische Frage anhand ihrer ID ab formatiert für das Frontend-Formular.
      *
-     * @param question die Frage-Daten aus dem Formular
-     * @return Die erstellte Frage mit generierter ID*
-     * @throws InvalidQuestionDataException bei ungültigen Daten
+     * @param id Die eindeutige ID der gewünschten Frage
+     * @return Die gefundene Frage als FormDTO
+     * @throws QuestionNotFoundException wenn keine Frage mit der ID existiert
+     * @throws IllegalArgumentException wenn die ID ungültig ist (null oder negativ)
      */
-    @PostMapping("/create")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Neue Frage erstellen über Frontend-Form")
-    @ApiResponse(responseCode = "201", description = "Frage erfolgreich erstellt")
-    @ApiResponse(responseCode = "400", description = "Ungültige Eingabedaten")
-    public QuestionFormDTO createQuestionFromForm(
-            @Parameter(description = "Frage-Daten", required = true)
-            @Valid @RequestBody Question question) {
-        return service.createQuestionFromForm(question);
+    @GetMapping("/{id}/edit")
+    @Operation(
+            summary = "Frage nach ID abrufen Formular",
+            description = "Gibt eine spezifische Frage basierend auf der ID zurück, optimiert für das Frontend-Formular"
+    )
+    @ApiResponse(responseCode = "200", description = "Frage gefunden")
+    @ApiResponse(responseCode = "404", description = "Frage nicht gefunden")
+    @ApiResponse(responseCode = "400", description = "Ungültige ID übergeben")
+    public QuestionFormDTO getQuestionByIdForEdit(@PathVariable Long id) {
+        return service.getQuestionByIdAsFormDTO(id);
     }
 
 
@@ -237,51 +328,8 @@ public class QuestionController {
         return service.updateQuestion(id, questionDTO);
     }
 
-    /**
-     * Aktualisiert eine bestehende Quiz-Frage.
-     *
-     * @param id Die ID der zu aktualisierenden Frage
-     * @param question Die aktualisierten Frage-Daten des Formulars
-     * @return Die aktualisierte Frage
-     * @throws QuestionNotFoundException wenn die Frage nicht existiert*
-     */
-    @PutMapping("/{id}/update")
-    @Operation(
-            summary = "Frage aktualisieren über Formular",
-            description = "Aktualisiert eine bestehende Frage über das Formular im Frontend"
-    )
-    @ApiResponse(responseCode = "200", description = "Frage erfolgreich editiert")
-    @ApiResponse(responseCode = "400", description = "Ungültige Eingabedaten")
-    public QuestionFormDTO updateQuestionFromForm(
-            @Parameter(description = "ID der zu aktualisierenden Frage", example = "1")
-            @PathVariable Long id,
-            @Valid @RequestBody Question question) {
-        return service.updateQuestionFromForm(id, question);
-    }
 
-    /**
-     * Löscht eine Quiz-Frage permanent.
-     * <p>
-     * <strong>Warnung:</strong> Diese Aktion kann nicht rückgängig gemacht werden!
-     * </p>
-     *
-     * @param id Die ID der zu löschenden Frage
-     * @throws QuestionNotFoundException wenn die Frage nicht existiert
-     */
-    @DeleteMapping("/{id}")
-    @Operation(
-            summary = "Frage löschen",
-            description = "Löscht eine Frage permanent. Diese Aktion kann nicht rückgängig gemacht werden!"
-    )
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @ApiResponse(responseCode = "200", description = "Frage erfolgreich gelöscht")
-    @ApiResponse(responseCode = "404", description = "Frage nicht gefunden")
-    @ApiResponse(responseCode = "409", description = "Frage wird noch in aktiven Quiz verwendet")
-    public void deleteQuestion(
-            @Parameter(description = "ID der zu löschenden Frage", example = "1")
-            @PathVariable Long id) {
-        service.deleteQuestion(id);
-    }
+
 
     /**
      * Ruft Fragen basierend auf kombinierten Filtern ab.
@@ -326,6 +374,7 @@ public class QuestionController {
             summary = "Fragen durchsuchen",
             description = "Sucht Fragen basierend auf einem Suchbegriff"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     public List<QuestionDTO> searchQuestions(
             @Parameter(description = "Suchbegriff", example = "Schweiz")
             @RequestParam String q) {
@@ -344,40 +393,13 @@ public class QuestionController {
             summary = "Anzahl Fragen nach Kategorie",
             description = "Zählt die Anzahl Fragen einer bestimmten Kategorie zusammen"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     public long getQuestionCountByCategory(
             @Parameter(description = "Kategorie", example = "history")
             @PathVariable String category) {
         return service.getQuestionCountByCategory(category);
     }
 
-    /**
-     * Ruft eine zufällige Auswahl von Fragen einer Kategorie ab.
-     * <p>
-     * Nützlich für Quiz-Spiele, um verschiedene Fragen pro Runde zu erhalten.
-     * </p>
-     *
-     * @param category Die Kategorie der Fragen
-     * @param limit Die maximale Anzahl Fragen (Standard: 5)
-     * @return Liste zufälliger Fragen der angegebenen Kategorie
-     * @throws CategoryNotFoundException wenn die Kategorie ungültig ist
-     * @throws IllegalArgumentException wenn limit kleiner als 1 ist
-     */
-    @GetMapping("/random")
-    @Operation(
-            summary = "Zufällige Anzahl Fragen nach Kategorie",
-            description = "Gibt eine zufällige Anzahl an Fragen zurück"
-    )
-    public List<QuestionDTO> getRandomQuestions(
-            @Parameter(description = "Kategorie", example = "movies")
-            @RequestParam String category,
-            @Parameter(description = "Anzahl", example = "3")
-            @RequestParam(defaultValue = "5") int limit) {
-        if(category != null){
-            return service.getRandomQuestionsByCategory(category, limit);
-        } else {
-            return service.getRandomQuestions(limit);
-        }
-    }
 
     /**
      * Zählt die Gesamtanzahl aller verfügbaren Fragen.
@@ -389,6 +411,7 @@ public class QuestionController {
             summary = "Anzahl aller Fragen",
             description = "Gibt die Anzahl aller verfügbaen Fragen zurück"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     public long getQuestionsCount() {
         return service.getTotalQuestionsCount();
     }
