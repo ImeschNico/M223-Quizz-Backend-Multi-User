@@ -274,6 +274,7 @@ public class QuestionController {
             summary = "Neue Frage erstellen",
             description = "Erstellt eine neue Quiz-Frage"
     )
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     @ApiResponse(responseCode = "201", description = "Frage erfolgreich erstellt")
     @ApiResponse(responseCode = "400", description = "Ungültige Eingabedaten")
@@ -298,6 +299,7 @@ public class QuestionController {
             summary = "Frage nach ID abrufen Formular",
             description = "Gibt eine spezifische Frage basierend auf der ID zurück, optimiert für das Frontend-Formular"
     )
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     @ApiResponse(responseCode = "200", description = "Frage gefunden")
     @ApiResponse(responseCode = "404", description = "Frage nicht gefunden")
     @ApiResponse(responseCode = "400", description = "Ungültige ID übergeben")
@@ -319,6 +321,7 @@ public class QuestionController {
             summary = "Frage aktualisieren",
             description = "Aktualisiert eine bestehende Frage"
     )
+    @PreAuthorize("hasRole('ADMIN')")
     @ApiResponse(responseCode = "200", description = "Frage erfolgreich editiert")
     @ApiResponse(responseCode = "400", description = "Ungültige Eingabedaten")
     public QuestionDTO updateQuestion(
@@ -343,6 +346,7 @@ public class QuestionController {
      * @return Liste der gefilterten Fragen
      */
     @GetMapping("/filter")
+    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     public List<QuestionDTO> getQuestionsByFilter(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String difficulty) {
