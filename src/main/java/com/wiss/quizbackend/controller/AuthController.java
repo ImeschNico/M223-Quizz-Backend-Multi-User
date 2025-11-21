@@ -12,7 +12,6 @@ import com.wiss.quizbackend.service.JwtService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -74,7 +73,6 @@ public class AuthController {
      * }
      */
     @PostMapping("/register")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequestDTO request){
         try{
             //Service Layer aufrufen
@@ -121,7 +119,6 @@ public class AuthController {
      * }
      */
     @GetMapping("/check-username/{username}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> checkUsername(@PathVariable String username){
         boolean available = appUserService.isUsernameValid(username);
         Map<String, Object> response = new HashMap<>();
@@ -142,7 +139,6 @@ public class AuthController {
      * }
      */
     @GetMapping("/check-email/{email}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     public ResponseEntity<Map<String, Object>> checkEmail(@PathVariable String email){
         boolean available = appUserService.isEmailValid(email);
         Map<String, Object> response = new HashMap<>();
@@ -158,7 +154,6 @@ public class AuthController {
  * Prüft ob der Controller erreichbar ist.
  */
     @GetMapping("/test")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
     public ResponseEntity<Map<String, Object>> test(){
         Map<String, Object> response = new HashMap<>();
         response.put("message", "test");
@@ -193,7 +188,6 @@ public class AuthController {
      * }
      */
     @PostMapping("/login")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequestDTO request){
         try{
             //1. User finden
