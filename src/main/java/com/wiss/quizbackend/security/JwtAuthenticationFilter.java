@@ -60,7 +60,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
+        String path = request.getRequestURI();
 
+        // ❌ Öffentliche Endpoints überspringen
+        if (path.startsWith("/api/auth") || path.startsWith("/api/questions")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         // SCHRITT 1: Authorization Header aus Request holen
         // Beispiel: "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6I..."
         final String authHeader = request.getHeader("Authorization");

@@ -33,14 +33,26 @@ public class RegisterRequestDTO {
     @Size(min = 6, message = "Passwort muss mindestens 6 Zeichen haben")
     private String password;
 
+    @NotBlank(message = "Rolle ist erforderlich")
+    private String role;
+
     //Default Konstruktor
     public RegisterRequestDTO() {}
 
     //Konstruktor mit allen Fledern
-    public RegisterRequestDTO(String username, String password, String email) {
+    public RegisterRequestDTO(String username, String password, String email, String role) {
         this.username = username;
         this.password = password;
         this.email = email;
+        this.role = role;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 
     public String getUsername() {

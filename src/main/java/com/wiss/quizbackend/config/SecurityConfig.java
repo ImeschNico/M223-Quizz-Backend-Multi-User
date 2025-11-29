@@ -93,8 +93,12 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/**",     // Login & Register - jeder darf rein
                                 "/swagger-ui/**",   // API Dokumentation - öffentlich
-                                "/v3/api-docs/**"   // OpenAPI Docs - öffentlich
+                                "/v3/api-docs/**" ,
+                                "/api/questions/**",// OpenAPI Docs - öffentlich
+                                "/api/quiz/**"
                         ).permitAll()
+
+                        .requestMatchers("/api/questions/**").permitAll()
 
                         // 🔒 ALLE anderen Endpoints benötigen
                         // einen gültigen Ausweis (JWT)

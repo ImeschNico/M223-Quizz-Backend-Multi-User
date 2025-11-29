@@ -151,7 +151,7 @@ public class QuestionController {
             summary = "Zufällige Anzahl Fragen nach Kategorie",
             description = "Gibt eine zufällige Anzahl an Fragen zurück"
     )
-    @PreAuthorize("hasAnyRole('ADMIN', 'PLAYER')")
+    
     public List<QuestionDTO> getRandomQuestions(
             @Parameter(description = "Kategorie", example = "movies")
             @RequestParam String category,
